@@ -289,6 +289,7 @@ open class AniworldProvider : MainAPI() {
             ?: throw ErrorLoadingException("[AniWorld] Episode nicht erreichbar: $data")
 
         val entries = document.select("[data-play-url]")
+        println("[AniWorld] loadLinks data=$data entries=${entries.size}")
         if (entries.isEmpty()) {
             println("[AniWorld] keine Hoster auf $data (Struktur geändert?)")
             return false
@@ -303,8 +304,8 @@ open class AniworldProvider : MainAPI() {
             val language = entry.attr("data-language-label").trim()
 
             // /r?t=<token> antwortet mit 302 + Location-Header auf die Hoster-URL.
-            // Wichtig: Location auslesen statt .url zu vertrauen - nicehttp legt in
-            // .url die angefragte (AniWorld-)Adresse ab, nicht das Redirect-Ziel.
+            // Location auslesen (allowRedirects = false) - das ist das
+            // zuverlaessigste Vorgehen, unabhaengig vom Default der Bibliothek.
             val target = absolute(playUrl, mainUrl)
             val location = runCatching {
                 app.get(target, referer = data, allowRedirects = false).headers["Location"]
@@ -313,16 +314,21 @@ open class AniworldProvider : MainAPI() {
                 ?: runCatching { app.get(target, referer = data, allowRedirects = true).url }
                     .getOrNull()?.takeIf { it.isNotBlank() && !it.contains("/r?t=") }
 
+            println("[AniWorld] hoster=$provider lang=$language target=$target -> $hosterUrl")
             if (hosterUrl.isNullOrBlank()) {
                 println("[AniWorld] $provider: Redirect fehlgeschlagen ($playUrl)")
                 continue
             }
 
-            println("[AniWorld] hoster=$provider lang=$language -> $hosterUrl")
-            if (HosterResolver.resolve(hosterUrl, data, subtitleCallback) { callback(it) }) {
-                found = true
+            var ok = HosterResolver.resolve(hosterUrl, data, subtitleCallback) { callback(it) }
+            if (!ok) {
+                // Zweiter Versuch ohne Referer - manche Hoster pruefen ihn streng.
+                ok = HosterResolver.resolve(hosterUrl, null, subtitleCallback) { callback(it) }
             }
+            println("[AniWorld] $provider resolved=$ok")
+            if (ok) found = true
         }
+        println("[AniWorld] loadLinks found=$found")
         return found
     }
 
