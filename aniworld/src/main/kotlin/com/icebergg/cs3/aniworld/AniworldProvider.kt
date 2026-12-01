@@ -302,14 +302,19 @@ open class AniworldProvider : MainAPI() {
             val provider = entry.attr("data-provider-name").trim()
             val language = entry.attr("data-language-label").trim()
 
-            // allowRedirects = true ist entscheidend: /r?t=<token> antwortet mit
-            // 302 auf die Hoster-URL. Ohne Redirect-Verfolgung bleibt .url auf
-            // der AniWorld-Adresse stehen und kein Extractor greift.
-            val hosterUrl = runCatching {
-                app.get(absolute(playUrl, mainUrl), referer = data, allowRedirects = true).url
+            // /r?t=<token> antwortet mit 302 + Location-Header auf die Hoster-URL.
+            // Wichtig: Location auslesen statt .url zu vertrauen - nicehttp legt in
+            // .url die angefragte (AniWorld-)Adresse ab, nicht das Redirect-Ziel.
+            val target = absolute(playUrl, mainUrl)
+            val location = runCatching {
+                app.get(target, referer = data, allowRedirects = false).headers["Location"]
             }.getOrNull()
-            if (hosterUrl.isNullOrBlank() || hosterUrl.contains("/r?t=")) {
-                println("[AniWorld] $provider: Redirect fehlgeschlagen ($playUrl -> $hosterUrl)")
+            val hosterUrl = location?.takeIf { it.isNotBlank() }?.let { absolute(it.trim(), target) }
+                ?: runCatching { app.get(target, referer = data, allowRedirects = true).url }
+                    .getOrNull()?.takeIf { it.isNotBlank() && !it.contains("/r?t=") }
+
+            if (hosterUrl.isNullOrBlank()) {
+                println("[AniWorld] $provider: Redirect fehlgeschlagen ($playUrl)")
                 continue
             }
 
