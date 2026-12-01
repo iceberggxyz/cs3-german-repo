@@ -22,6 +22,18 @@ Stream-Start je Hoster).
 
 ## Unveröffentlicht
 
+- **AniWorld komplett auf „V2" umgebaut**: Der Relaunch (Laravel + Vue) hat die
+  DLE-Struktur entfernt – `div.carousel`, `div.coverListItem` und
+  `table.seasonEpisodesList` existieren nicht mehr, `POST /ajax/search` antwortet
+  mit HTTP 404 (Ursache für „Antwort der Suche nicht lesbar" und
+  „no working mirror"). Neu: `ensureBase` prüft auf `show-card`/`/anime/`;
+  `getMainPage` nutzt `/beliebte-animes` (`a.show-card`), `/animes`
+  (`li.series-item > a`) und `/neue-episoden` (`table.new-episodes-table`);
+  `search` ruft die HTML-Suche `GET /suche?term=…&type=shows` (`a.show-cover`)
+  auf; `load` liest `h1`, `og:image`/`img[src*=/media/images/channel/]`,
+  `meta[name=description]`, `a[href*=/staffel-]` und Episoden je Staffelseite;
+  `loadLinks` löst je Hoster `data-play-url="/r?t=…"` per Redirect (302) zur
+  Hoster-URL auf. `seriesRootOf` verarbeitet jetzt relative `/anime/…`-Links.
 - **Neuer Provider `hdfilme`**: Katalog und Suche kommen aus dem serverseitigen
   HTML von `hd-filme.today` (Karten `a.cv`). Filme nutzen das
   `devideosrc.co/custom/movie/tt…`-Embed; Serien bekommen je Episode ein

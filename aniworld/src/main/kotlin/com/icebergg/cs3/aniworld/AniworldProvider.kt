@@ -1,42 +1,52 @@
 package com.icebergg.cs3.aniworld
 
 import com.icebergg.cs3.shared.HosterResolver
-
-import com.fasterxml.jackson.annotation.JsonProperty
-import com.lagradost.cloudstream3.HomePageList
+import com.icebergg.cs3.shared.Requests
+import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
-import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SubtitleFile
-import com.lagradost.cloudstream3.TvSeriesSearchResponse
 import com.lagradost.cloudstream3.TvType
-import com.lagradost.cloudstream3.amap
+import com.lagradost.cloudstream3.TvSeriesSearchResponse
 import com.lagradost.cloudstream3.app
-import com.lagradost.cloudstream3.fixUrl
-import com.lagradost.cloudstream3.fixUrlNull
+import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newEpisode
 import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newTvSeriesLoadResponse
 import com.lagradost.cloudstream3.newTvSeriesSearchResponse
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.loadExtractor
-import com.lagradost.cloudstream3.utils.newExtractorLink
-import kotlinx.coroutines.runBlocking
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.net.URLEncoder
 
 /**
- * CloudStream-Provider für **AniWorld.to** (Animes & Serien).
+ * CloudStream-Provider für **AniWorld** (Animes und Episoden).
  *
- * Struktur (live verifiziert):
- *  - Suche:   `POST /ajax/search` mit Form-Parameter `keyword`.
- *  - Detail:  Cover unter `div.seriesCoverBox`, Episoden in
- *             `div#stream > ul`, Staffel-Inhalte unter `table.seasonEpisodesList`.
- *  - Streams: Hoster-Links in `div.hosterSiteVideo ul li` (VOE, Doodstream, …).
+ * Seit dem Relaunch auf „AniWorld V2“ (Laravel + Vue) hat sich die Struktur
+ * komplett geändert. Die alten DLE-Klassen (`div.carousel`, `div.coverListItem`,
+ * `table.seasonEpisodesList`) existieren nicht mehr, und `POST /ajax/search`
+ * antwortet mit HTTP 404.
+ *
+ * Aktueller Aufbau (live geprüft am 01.12.2026):
+ *
+ * | Zweck | Aufruf |
+ * |---|---|
+ * | Startseite | `GET /` – Abschnitte mit `a.show-card` |
+ * | Katalog | `GET /beliebte-animes`, `/animes`, `/neue-episoden` |
+ * | Suche | `GET /suche?term=<begriff>&type=shows` (HTML, nicht JSON) |
+ * | Serie | `GET /anime/<slug>` – `h1`, `meta[description]`, `a[href*=/staffel-]` |
+ * | Staffel | `GET /anime/<slug>/staffel-N` – Episoden als `a[href*=/episode-]` |
+ * | Episode | `GET /anime/<slug>/staffel-N/episode-M` |
+ *
+ * Die Hoster stehen **nicht** mehr als `<li data-link-target>` in der Seite,
+ * sondern als `data-play-url="/r?t=<token>"` je Hoster. Ein `GET` auf diese
+ * Adresse antwortet mit **302** und der Hoster-URL im `Location`-Header –
+ * dahinter steckt dieselbe Auflösung, die auch der Browser nutzt
+ * (`data-play-url` → `/r` → `voe.sx/e/…`).
  */
 open class AniworldProvider : MainAPI() {
     override var mainUrl = "https://aniworld.to"
@@ -49,19 +59,34 @@ open class AniworldProvider : MainAPI() {
     private var baseResolved = false
 
     /**
-     * Probiert die live getesteten Mirrors durch und setzt [mainUrl] auf die
-     * erste Domain, die einen echten Katalog liefert (`div.carousel`).
+     * Katalogseiten statt Startseite: deren Karten sind stabil und liefern
+     * direkt Serien (die Startseite mischt Hero-Slider, Kalender und Community).
+     *
+     * `hasNext = false`: Die Seiten paginieren nicht per `?page=`, endloses
+     * Nachladen würde dieselben Einträge wiederholen.
+     */
+    override val mainPage = mainPageOf(
+        "/beliebte-animes" to "Beliebt",
+        "/animes" to "Alle Animes",
+        "/neue-episoden" to "Neue Episoden",
+    )
+
+    /**
+     * Probiert die Mirrors durch. Marker ist `show-card` bzw. `/anime/` – der
+     * alte `carousel`-Marker existiert seit dem Relaunch nicht mehr und ließ
+     * die Prüfung dauerhaft scheitern.
      */
     private suspend fun ensureBase(): String {
         if (baseResolved) return mainUrl
         for (mirror in MIRRORS) {
-            val html = runCatching { app.get("$mirror/").text }.getOrNull() ?: continue
-            if (html.contains("carousel")) {
+            val html = Requests.text("$mirror/") ?: continue
+            if (html.contains("show-card") || html.contains("/anime/")) {
                 mainUrl = mirror
                 baseResolved = true
                 println("[AniWorld] base=$mirror")
                 return mainUrl
             }
+            println("[AniWorld] $mirror liefert kein erwartetes HTML")
         }
         baseResolved = true
         println("[AniWorld] no working mirror, fallback=$mainUrl")
@@ -70,162 +95,221 @@ open class AniworldProvider : MainAPI() {
 
     override suspend fun getMainPage(
         page: Int,
-        request: MainPageRequest
+        request: MainPageRequest,
     ): HomePageResponse {
-        ensureBase()
-        // Kein eingebauter Schutz durch die App: Fehler hier defensiv abfangen.
-        val document = runCatching { app.get(mainUrl).document }.getOrNull()
-            ?: return newHomePageResponse(emptyList<HomePageList>(), hasNext = false)
+        val base = ensureBase()
+        val url = if (page <= 1) "$base${request.data}" else "$base${request.data}?page=$page"
 
-        val homePageLists = document.select("div.carousel").map { ele ->
-            val header = ele.selectFirst("h2")?.text() ?: return@map null
+        val document = Requests.doc(url, referer = "$base/")
+            ?: return newHomePageResponse(request.name, emptyList())
 
-            val items = ele.select("div.coverListItem").mapNotNull {
-                it.toSearchResult()
-            }
-            HomePageList(header, items).takeIf { items.isNotEmpty() }
-        }.filterNotNull()
+        // Jede Katalogseite hat ihre eigene Karten-Auszeichnung:
+        //   /beliebte-animes -> a.show-card (Bildkarte)
+        //   /animes          -> li.series-item > a (reine Textliste A-Z)
+        //   /neue-episoden   -> Tabelle new-episodes-table (Links auf Episoden)
+        val items = document.select(
+            "a.show-card[href], a.show-cover[href], " +
+                "li.series-item > a[href], table.new-episodes-table a[href*=/anime/]"
+        )
+            .mapNotNull { it.toCard(base) }
+            .distinctBy { it.url }
 
-        return newHomePageResponse(homePageLists, hasNext = false)
+        println("[AniWorld] ${request.name} -> ${items.size} Einträge")
+        return newHomePageResponse(request.name, items, hasNext = false)
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        ensureBase()
-        val resp = runCatching {
-            app.post(
-                "$mainUrl/ajax/search",
-                data = mapOf("keyword" to query),
-                referer = "$mainUrl/search",
-                headers = mapOf(
-                    "x-requested-with" to "XMLHttpRequest"
-                )
-            )
-        }.getOrNull() ?: throw ErrorLoadingException(
-            "[AniWorld] Suche fehlgeschlagen: $mainUrl nicht erreichbar"
+        val base = ensureBase()
+        val encoded = URLEncoder.encode(query, "UTF-8")
+
+        // HTML-Suche, kein JSON: /ajax/search existiert seit V2 nicht mehr.
+        val document = Requests.doc(
+            "$base/suche?term=$encoded&type=shows",
+            referer = "$base/suche",
+        ) ?: throw ErrorLoadingException(
+            "[AniWorld] Suche fehlgeschlagen: $base nicht erreichbar"
         )
 
-        // Kein Treffer-Array heisst: Ajax-Endpunkt hat sich geaendert - das ist ein Fehler,
-        // keine leere Trefferliste.
-        val items = runCatching { resp.parsed<SearchResp>() }.getOrNull()
-            ?: throw ErrorLoadingException("[AniWorld] Antwort der Suche nicht lesbar")
-        return items.filter {
-            !it.link.contains("episode-") && it.link.contains("/stream")
-        }.map {
-            newTvSeriesSearchResponse(
-                it.title?.replace(Regex("</?em>"), "") ?: "",
-                fixUrl(it.link),
-                TvType.TvSeries
-            )
+        // Trefferkarten sind a.show-cover; generischer Fallback nur, falls
+        // AniWorld die Klasse erneut umbenennt.
+        val cards = document.select("a.show-cover[href]")
+            .ifEmpty { document.select("a[href^=/anime/]") }
+
+        return cards
+            .mapNotNull { it.toCard(base) }
+            .distinctBy { it.url }
+    }
+
+    /**
+     * Karte aus Suche oder Katalog. Die Quell-Anker sind relativ
+     * (`/anime/<slug>`), deshalb wird zuerst absolut gemacht und dann
+     * auf den Serien-Stamm (`/anime/<slug>`) gekürzt.
+     *
+     * Titel kommt je nach Seitentyp aus `img[alt]` (Bildkarten) oder aus dem
+     * Anchor-Text (A-Z-Liste, Episoden-Tabelle). Poster nur, wenn ein `<img>`
+     * vorhanden ist.
+     */
+    private fun Element.toCard(base: String): TvSeriesSearchResponse? {
+        val rawHref = attr("href").trim()
+        if (!rawHref.contains("/anime/")) return null
+
+        val href = seriesRootOf(absolute(rawHref, base)) ?: return null
+
+        val image = selectFirst("img")
+        val title = image?.attr("alt")?.trim()?.takeIf { it.isNotBlank() }
+            ?: text().trim().takeIf { it.isNotBlank() && it.length < 120 }
+            ?: href.substringAfterLast('/').replace('-', ' ')
+                .takeIf { it.isNotBlank() }
+            ?: return null
+
+        val poster = absoluteOrNull(
+            image?.attr("src")?.ifBlank { image.attr("data-src") },
+            base,
+        )
+
+        return newTvSeriesSearchResponse(title, href, TvType.TvSeries) {
+            this.posterUrl = poster
         }
     }
 
     override suspend fun load(url: String): LoadResponse? {
-        val document = runCatching { app.get(url).document }.getOrNull() ?: return null
+        val base = ensureBase()
+        val seriesUrl = seriesRootOf(url) ?: url
 
-        val title = document.selectFirst("div.series-title span")?.text() ?: return null
-        val poster = fixUrlNull(document.selectFirst("div.seriesCoverBox img")?.attr("data-src"))
-        val tags = document.select("div.genres li a").map { it.text() }
-        val year = document.selectFirst("span[itemprop=startDate] a")?.text()?.toIntOrNull()
-        val description = document.select("p.seri_des").text()
-        val actors =
-            document.select("li:contains(Schauspieler:) ul li a").map { it.select("span").text() }
+        val document = Requests.doc(seriesUrl, referer = "$base/")
+            ?: throw ErrorLoadingException("[AniWorld] Detailseite nicht erreichbar: $seriesUrl")
 
-        val episodes = document.select("div#stream > ul:first-child li").mapNotNull { ele ->
-            val seasonLink = ele.selectFirst("a") ?: return@mapNotNull null
-            val seasonNumber = seasonLink.text().toIntOrNull()
-            // Eine defekte Staffelseite darf nicht die ganze Serie verhindern.
-            val seasonDocument = runCatching {
-                app.get(fixUrl(seasonLink.attr("href"))).document
-            }.getOrNull() ?: return@mapNotNull emptyList()
+        val title = document.selectFirst("h1")?.text()?.substringBefore(" · ")?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: throw ErrorLoadingException("[AniWorld] Titel nicht gefunden: $seriesUrl")
 
-            seasonDocument.select("table.seasonEpisodesList tbody tr").map { eps ->
-                newEpisode(
-                    fixUrl(eps.selectFirst("a")?.attr("href") ?: return@map null),
-                ) {
-                    this.episode = eps.selectFirst("meta[itemprop=episodeNumber]")
-                        ?.attr("content")?.toIntOrNull()
-                    this.name = eps.selectFirst(".seasonEpisodeTitle")?.text()
-                    this.season = seasonNumber
-                }
-            }.filterNotNull()
-        }.flatten()
+        val poster = absoluteOrNull(
+            document.selectFirst("meta[property='og:image']")?.attr("content")
+                ?: document.selectFirst("img[src*='/media/images/channel/']")?.attr("src"),
+            base,
+        )
+        val plot = document.selectFirst("meta[name=description]")?.attr("content")?.trim()
+        val year = document.selectFirst("a[href^=/jahr/]")?.text()?.trim()?.toIntOrNull()
+        val tags = document.select("a[href^=/genre/]")
+            .map { it.text().trim() }
+            .filter { it.isNotEmpty() && it.length < 30 }
+            .distinct()
+        val actors = document.select("a[href^=/schauspieler/]")
+            .map { it.text().trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
 
-        return newTvSeriesLoadResponse(
-            title,
-            url,
-            TvType.TvSeries,
-            episodes
-        ) {
-            this.name = title
+        val seasons = document.select("a[href*=/staffel-]")
+            .mapNotNull { seasonNumberOf(it.attr("href")) }
+            .distinct()
+            .sorted()
+
+        val episodes = seasons.flatMap { season -> loadSeason(seriesUrl, season) }
+        println("[AniWorld] $seriesUrl -> ${seasons.size} Staffeln, ${episodes.size} Episoden")
+
+        return newTvSeriesLoadResponse(title, seriesUrl, TvType.TvSeries, episodes) {
             this.posterUrl = poster
+            this.plot = plot
             this.year = year
-            this.plot = description
             this.tags = tags
-
             addActors(actors)
         }
     }
 
+    /** Episoden einer Staffel. Eine defekte Staffelseite bricht die Serie nicht ab. */
+    private suspend fun loadSeason(seriesUrl: String, season: Int): List<com.lagradost.cloudstream3.Episode> {
+        val document = Requests.doc("$seriesUrl/staffel-$season", referer = seriesUrl) ?: return emptyList()
+
+        return document.select("a[href*=/episode-]")
+            .mapNotNull { anchor ->
+                val href = anchor.attr("href").trim()
+                val number = Regex("""/episode-(\d+)""").find(href)
+                    ?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+
+                val name = anchor.text().trim()
+                    .takeIf { it.isNotEmpty() && it.toIntOrNull() == null }
+                    ?: "Episode $number"
+
+                newEpisode(absolute(href, seriesUrl)) {
+                    this.season = season
+                    this.episode = number
+                    this.name = name
+                }
+            }
+            .distinctBy { it.data }
+    }
+
+    /**
+     * Hoster einer Episode über `data-play-url` auflösen.
+     *
+     * `/r?t=<token>` antwortet mit 302 zum Hoster; CloudStreams Client folgt dem
+     * Redirect, deshalb ist `response.url` bereits die Hoster-Adresse.
+     */
     override suspend fun loadLinks(
         data: String,
         isCasting: Boolean,
         subtitleCallback: (SubtitleFile) -> Unit,
-        callback: (ExtractorLink) -> Unit
+        callback: (ExtractorLink) -> Unit,
     ): Boolean {
-        val document = runCatching { app.get(data).document }.getOrNull() ?: return false
-        document.select("div.hosterSiteVideo ul li").map {
-            Triple(
-                it.attr("data-lang-key"),
-                it.attr("data-link-target"),
-                it.select("h4").text()
-            )
-        }.amap { item ->
-            val redirectUrl = runCatching { app.get(fixUrl(item.second)).url }.getOrNull()
-            if (redirectUrl != null) {
-                val lang = item.first.getLanguage(document)
-                val name = "${item.third} [$lang]"
+        val document = Requests.doc(data, referer = mainUrl)
+            ?: throw ErrorLoadingException("[AniWorld] Episode nicht erreichbar: $data")
 
-                HosterResolver.resolve(redirectUrl, data, subtitleCallback) { link ->
-                        val linkWithFixedName = runBlocking {
-                            newExtractorLink(
-                                source = item.third,
-                                name = name,
-                                url = link.url
-                            ) {
-                                referer = link.referer
-                                quality = link.quality
-                                type = link.type
-                                headers = link.headers
-                                extractorData = link.extractorData
-                            }
-                        }
-                        callback.invoke(linkWithFixedName)
-                    }
+        val entries = document.select("[data-play-url]")
+        if (entries.isEmpty()) {
+            println("[AniWorld] keine Hoster auf $data (Struktur geändert?)")
+            return false
+        }
+
+        var found = false
+        for (entry in entries) {
+            val playUrl = entry.attr("data-play-url").trim()
+            if (playUrl.isBlank()) continue
+
+            val provider = entry.attr("data-provider-name").trim()
+            val language = entry.attr("data-language-label").trim()
+
+            val hosterUrl = runCatching { app.get(absolute(playUrl, mainUrl), referer = data).url }
+                .getOrNull()
+            if (hosterUrl.isNullOrBlank()) {
+                println("[AniWorld] $provider: Redirect fehlgeschlagen ($playUrl)")
+                continue
+            }
+
+            println("[AniWorld] hoster=$provider lang=$language -> $hosterUrl")
+            if (HosterResolver.resolve(hosterUrl, data, subtitleCallback) { callback(it) }) {
+                found = true
             }
         }
-
-        return true
+        return found
     }
 
-    private fun Element.toSearchResult(): TvSeriesSearchResponse? {
-        val href = fixUrlNull(this.selectFirst("a")?.attr("href")) ?: return null
-        val title = this.selectFirst("h3")?.text() ?: return null
-        val posterUrl = fixUrlNull(this.selectFirst("img")?.attr("data-src"))
+    // ------------------------------------------------------------- Helfer
 
-        return newTvSeriesSearchResponse(title, href, TvType.TvSeries) {
-            this.posterUrl = posterUrl
-        }
+    /** `/anime/<slug>/staffel-1` -> `/anime/<slug>` (immer absolut). */
+    private fun seriesRootOf(href: String): String? {
+        val match = Regex("""(https?://[^/]+/anime/[^/?#]+)""").find(href) ?: return null
+        return match.groupValues[1]
     }
 
-    private fun String.getLanguage(document: Document): String? {
-        return document.selectFirst("div.changeLanguageBox img[data-lang-key=$this]")
-            ?.attr("title")?.removePrefix("mit")?.trim()
+    private fun seasonNumberOf(href: String): Int? =
+        Regex("""/staffel-(\d+)""").find(href)?.groupValues?.get(1)?.toIntOrNull()
+
+    private fun absolute(path: String, base: String): String = when {
+        path.startsWith("http") -> path
+        path.startsWith("//") -> "https:$path"
+        path.startsWith("/") -> base + path
+        else -> "$base/$path"
+    }
+
+    private fun absoluteOrNull(path: String?, base: String): String? {
+        if (path.isNullOrBlank()) return null
+        return absolute(path.trim(), base).takeIf { it.startsWith("http") }
     }
 
     companion object {
         /**
          * Live getestet (23.11.2026): `.to`, `.cc` und `.cx` liefern dieselbe Seite,
-         * `.sx`/`.gs`/`.cam` loesen nicht auf, `.tv`/`.ws` brechen die Verbindung ab.
+         * `.sx`/`.gs`/`.cam` lösen nicht auf, `.tv`/`.ws` brechen die Verbindung ab.
          */
         private val MIRRORS = listOf(
             "https://aniworld.to",
@@ -233,11 +317,4 @@ open class AniworldProvider : MainAPI() {
             "https://aniworld.cx",
         )
     }
-
-    private class SearchResp : ArrayList<SearchItem>()
-
-    private data class SearchItem(
-        @JsonProperty("link") val link: String,
-        @JsonProperty("title") val title: String? = null,
-    )
 }

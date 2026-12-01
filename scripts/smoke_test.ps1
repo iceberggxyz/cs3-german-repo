@@ -207,13 +207,17 @@ function Test-HosterList {
 }
 
 # --- Startseiten -----------------------------------------------------------
-Test-Source -Name 'AniWorld'     -Url 'https://aniworld.to/'            -Marker 'carousel'          -FixtureName 'aniworld-start.html'
+# AniWorld V2 (Laravel+Vue): es gibt keinen carousel/coverListItem mehr.
+# Katalogseite "Beliebt" liefert a.show-card, die Suche a.show-cover.
+Test-Source -Name 'AniWorld'     -Url 'https://aniworld.to/beliebte-animes' -Marker 'show-card'      -FixtureName 'aniworld-start.html'
 Test-Source -Name 'Filmpalast'   -Url 'https://filmpalast.to/'          -Marker 'article class="liste' -FixtureName 'filmpalast-start.html' -DnsBlockedInDe
 Test-Source -Name 'KKiste'       -Url 'https://kkiste-io.ink/'          -Marker '<article'          -FixtureName 'kkiste-start.html'
 Test-Source -Name 's.to'         -Url 'https://serienstream.si/'        -Marker '/serie/'           -FixtureName 'sto-start.html'
 Test-Source -Name 'StreamCloud'  -Url 'https://streamcloud.date/filme'  -Marker '/filme/'           -FixtureName 'streamcloud-filme.html'
 
 # --- Suche -----------------------------------------------------------------
+# AniWorld: HTML-Suche, /ajax/search existiert seit V2 nicht mehr (HTTP 404).
+Test-Source -Name 'AniWorld-Suche'   -Url 'https://aniworld.to/suche?term=one+piece&type=shows' -Marker 'show-cover' -FixtureName 'aniworld-suche.html'
 Test-Source -Name 'Filmpalast-Suche' -Url 'https://filmpalast.to/search/title/godzilla'      -Marker '/stream/'   -FixtureName 'filmpalast-suche.html' -DnsBlockedInDe
 Test-Source -Name 's.to-Suche'       -Url 'https://serienstream.si/suche?q=breaking'         -Marker '/serie/'    -FixtureName 'sto-suche.html'
 Test-Source -Name 'StreamCloud-Suche'-Url 'https://streamcloud.date/suche?q=breaking'        -Marker '/serie/'    -FixtureName 'streamcloud-suche.html'
@@ -238,7 +242,7 @@ Test-HosterList -Name 'KKiste-Hoster' `
     -Pattern 'data-link="(https?://[^"]+)"'
 
 # --- Detailseiten und POST-Suche -------------------------------------------
-Test-Source -Name 'AniWorld-Detail' -Url 'https://aniworld.to/anime/stream/one-piece' -Marker '/staffel-' -FixtureName 'aniworld-detail.html'
+Test-Source -Name 'AniWorld-Detail' -Url 'https://aniworld.to/anime/one-piece' -Marker '/staffel-' -FixtureName 'aniworld-detail.html'
 # "hokum" liefert verlaesslich genau einen Treffer (verifiziert 24.11.2026).
 Test-SourcePost -Name 'KKiste-Suche' -Url 'https://kkiste-io.ink/' `
     -Body @{ do = 'search'; subaction = 'search'; story = 'hokum' } `
