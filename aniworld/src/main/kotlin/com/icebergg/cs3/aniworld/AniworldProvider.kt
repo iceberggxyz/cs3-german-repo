@@ -343,12 +343,23 @@ open class AniworldProvider : MainAPI() {
     private fun seasonNumberOf(href: String): Int? =
         Regex("""/staffel-(\d+)""").find(href)?.groupValues?.get(1)?.toIntOrNull()
 
-    private fun absolute(path: String, base: String): String = when {
-        path.startsWith("http") -> path
-        path.startsWith("//") -> "https:$path"
-        path.startsWith("/") -> base + path
-        else -> "$base/$path"
+    /**
+     * Baut aus [path] eine absolute URL. Bei einem absoluten Pfad (`/…`) zaehlt
+     * nur die **Origin** von [base] - sonst wuerde ein bereits gesetzter Pfad in
+     * [base] doppelt angehaengt (z. B. `…/anime/x` + `/anime/x/…`).
+     */
+    private fun absolute(path: String, base: String): String {
+        val origin = originOf(base)
+        return when {
+            path.startsWith("http") -> path
+            path.startsWith("//") -> "https:$path"
+            path.startsWith("/") -> origin + path
+            else -> "$origin/$path"
+        }
     }
+
+    private fun originOf(url: String): String =
+        Regex("""^https?://[^/]+""").find(url)?.value ?: url.trimEnd('/')
 
     private fun absoluteOrNull(path: String?, base: String): String? {
         if (path.isNullOrBlank()) return null

@@ -22,6 +22,11 @@ Stream-Start je Hoster).
 
 ## Unveröffentlicht
 
+- **AniWorld-Fix (0 Links)**: `absolute()` nutzt für absolute Pfade nur noch
+  die **Origin** der Basis. Vorher verdoppelte `loadSeason` den Pfad
+  (`…/anime/x` + `/anime/x/staffel-1/episode-1`), sodass die Episoden-URLs auf
+  eine 404-Seite zeigten und `loadLinks` keine `[data-play-url]` mehr fand
+  (Rückgabe `false`, 0 Links). Jetzt bleiben die Episoden-URLs korrekt.
 - **AniWorld-Feinschliff**: Episoden werden jetzt aus `tr.episode-row`
   (`onclick="window.location='…/episode-M'"` + `.episode-title-ger`/`-eng`)
   gelesen statt aus `a[href*=/episode-]` – dadurch erscheinen die echten
