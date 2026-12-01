@@ -1,5 +1,5 @@
 // Versionsnummer des Plugins als Ganzzahl.
-version = 5
+version = 6
 
 // Gemeinsame Quellen (HosterResolver/DevideoSrc) mit den anderen Modulen teilen.
 android {

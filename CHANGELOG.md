@@ -22,6 +22,14 @@ Stream-Start je Hoster).
 
 ## Unveröffentlicht
 
+- **AniWorld-Feinschliff**: Episoden werden jetzt aus `tr.episode-row`
+  (`onclick="window.location='…/episode-M'"` + `.episode-title-ger`/`-eng`)
+  gelesen statt aus `a[href*=/episode-]` – dadurch erscheinen die echten
+  Episodentitel. Poster nutzt das Portrait-Bild
+  `img[data-src*='/media/images/channel/']` statt des Querformat-`og:image`
+  (Backdrop). `loadLinks` folgt dem `/r?t=…`-Redirect mit
+  `allowRedirects = true`, damit der Extractor die Hoster-URL statt der
+  AniWorld-`/r`-Adresse bekommt.
 - **AniWorld komplett auf „V2" umgebaut**: Der Relaunch (Laravel + Vue) hat die
   DLE-Struktur entfernt – `div.carousel`, `div.coverListItem` und
   `table.seasonEpisodesList` existieren nicht mehr, `POST /ajax/search` antwortet

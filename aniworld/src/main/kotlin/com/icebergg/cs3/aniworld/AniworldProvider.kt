@@ -183,9 +183,13 @@ open class AniworldProvider : MainAPI() {
             ?.takeIf { it.isNotBlank() }
             ?: throw ErrorLoadingException("[AniWorld] Titel nicht gefunden: $seriesUrl")
 
+        // Portrait-Poster steckt im <img data-src="/media/images/channel/...">
+        // (das `src` ist nur ein Platzhalter-GIF). og:image ist der breite
+        // Backdrop und daher nur Notfall-Fallback.
         val poster = absoluteOrNull(
-            document.selectFirst("meta[property='og:image']")?.attr("content")
-                ?: document.selectFirst("img[src*='/media/images/channel/']")?.attr("src"),
+            document.selectFirst("img[data-src*='/media/images/channel/']")?.attr("data-src")
+                ?: document.selectFirst("img[src*='/media/images/channel/']")?.attr("src")
+                ?: document.selectFirst("meta[property='og:image']")?.attr("content"),
             base,
         )
         val plot = document.selectFirst("meta[name=description]")?.attr("content")?.trim()
@@ -220,6 +224,37 @@ open class AniworldProvider : MainAPI() {
     private suspend fun loadSeason(seriesUrl: String, season: Int): List<com.lagradost.cloudstream3.Episode> {
         val document = Requests.doc("$seriesUrl/staffel-$season", referer = seriesUrl) ?: return emptyList()
 
+        // Episoden sind Tabellenzeilen mit onclick-Navigation und Titelzellen:
+        //   <tr class="episode-row" onclick="window.location='/anime/<slug>/staffel-N/episode-M'">
+        //     <th class="episode-number-cell">1</th>
+        //     <td class="episode-title-cell">
+        //       <strong class="episode-title-ger" title="...">Titel</strong>
+        //       <span class="episode-title-eng">...</span>
+        //   </td></tr>
+        val rows = document.select("tr.episode-row")
+        if (rows.isNotEmpty()) {
+            return rows.mapNotNull { row ->
+                val href = Regex("""window\.location\s*=\s*'([^']+)'""")
+                    .find(row.attr("onclick"))?.groupValues?.get(1)?.trim()
+                    ?: return@mapNotNull null
+                val number = Regex("""/episode-(\d+)""").find(href)
+                    ?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+
+                val name = row.selectFirst(".episode-title-ger")?.text()?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: row.selectFirst(".episode-title-eng")?.text()?.trim()
+                        ?.takeIf { it.isNotBlank() }
+                    ?: "Episode $number"
+
+                newEpisode(absolute(href, seriesUrl)) {
+                    this.season = season
+                    this.episode = number
+                    this.name = name
+                }
+            }.distinctBy { it.data }
+        }
+
+        // Fallback für eine ältere Struktur, in der Episoden noch echte Links waren.
         return document.select("a[href*=/episode-]")
             .mapNotNull { anchor ->
                 val href = anchor.attr("href").trim()
@@ -235,8 +270,7 @@ open class AniworldProvider : MainAPI() {
                     this.episode = number
                     this.name = name
                 }
-            }
-            .distinctBy { it.data }
+            }.distinctBy { it.data }
     }
 
     /**
@@ -268,10 +302,14 @@ open class AniworldProvider : MainAPI() {
             val provider = entry.attr("data-provider-name").trim()
             val language = entry.attr("data-language-label").trim()
 
-            val hosterUrl = runCatching { app.get(absolute(playUrl, mainUrl), referer = data).url }
-                .getOrNull()
-            if (hosterUrl.isNullOrBlank()) {
-                println("[AniWorld] $provider: Redirect fehlgeschlagen ($playUrl)")
+            // allowRedirects = true ist entscheidend: /r?t=<token> antwortet mit
+            // 302 auf die Hoster-URL. Ohne Redirect-Verfolgung bleibt .url auf
+            // der AniWorld-Adresse stehen und kein Extractor greift.
+            val hosterUrl = runCatching {
+                app.get(absolute(playUrl, mainUrl), referer = data, allowRedirects = true).url
+            }.getOrNull()
+            if (hosterUrl.isNullOrBlank() || hosterUrl.contains("/r?t=")) {
+                println("[AniWorld] $provider: Redirect fehlgeschlagen ($playUrl -> $hosterUrl)")
                 continue
             }
 
