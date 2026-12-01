@@ -13,6 +13,7 @@ import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.TvSeriesSearchResponse
 import com.lagradost.cloudstream3.app
+import com.lagradost.cloudstream3.network.CloudflareKiller
 import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newEpisode
 import com.lagradost.cloudstream3.newHomePageResponse
@@ -288,6 +289,20 @@ open class AniworldProvider : MainAPI() {
         val document = Requests.doc(data, referer = mainUrl)
             ?: throw ErrorLoadingException("[AniWorld] Episode nicht erreichbar: $data")
 
+        // Seit dem V2-Relaunch schuetzt AniWorld die Hoster-Aufloesung mit einem
+        // Cloudflare-Turnstile-Captcha (data-redirect-gate-tier). Der Browser
+        // loest das per JS im player-prepare-Modal (POST an /r mit Turnstile-Token).
+        // Bester Plugin-Ansatz: den /r-Request ueber CloudflareKiller (echter
+        // WebView) laufen lassen, damit Turnstile ausgestellt wird und der 302
+        // zum Hoster kommt. Beta: klappt nur, wenn Turnstile ohne Interaktion besteht.
+        val gateTier = document.selectFirst("#episode-redirect-gate-root")
+            ?.attr("data-redirect-gate-tier")?.trim()
+        val gateActive = !gateTier.isNullOrBlank() && gateTier != "none"
+        val cfKiller = if (gateActive) CloudflareKiller() else null
+        if (gateActive) {
+            println("[AniWorld] Gate aktiv (tier=$gateTier) – versuche WebView/CloudflareKiller")
+        }
+
         val entries = document.select("[data-play-url]")
         println("[AniWorld] loadLinks data=$data entries=${entries.size}")
         if (entries.isEmpty()) {
@@ -303,16 +318,8 @@ open class AniworldProvider : MainAPI() {
             val provider = entry.attr("data-provider-name").trim()
             val language = entry.attr("data-language-label").trim()
 
-            // /r?t=<token> antwortet mit 302 + Location-Header auf die Hoster-URL.
-            // Location auslesen (allowRedirects = false) - das ist das
-            // zuverlaessigste Vorgehen, unabhaengig vom Default der Bibliothek.
             val target = absolute(playUrl, mainUrl)
-            val location = runCatching {
-                app.get(target, referer = data, allowRedirects = false).headers["Location"]
-            }.getOrNull()
-            val hosterUrl = location?.takeIf { it.isNotBlank() }?.let { absolute(it.trim(), target) }
-                ?: runCatching { app.get(target, referer = data, allowRedirects = true).url }
-                    .getOrNull()?.takeIf { it.isNotBlank() && !it.contains("/r?t=") }
+            val hosterUrl = resolveHosterTarget(target, data, cfKiller)
 
             println("[AniWorld] hoster=$provider lang=$language target=$target -> $hosterUrl")
             if (hosterUrl.isNullOrBlank()) {
@@ -330,6 +337,41 @@ open class AniworldProvider : MainAPI() {
         }
         println("[AniWorld] loadLinks found=$found")
         return found
+    }
+
+    /**
+     * Loest `/r?t=<token>` zur Hoster-URL auf.
+     *
+     * Bei aktivem Gate (Cloudflare-Turnstile) wird der Request zuerst ueber
+     * [CloudflareKiller] (echter WebView) geschickt, damit Cloudflare die
+     * Challenge ausstellen kann. Klappt das nicht, greifen die normalen
+     * Redirect-Versuche (302-Location bzw. gefolgter Redirect).
+     */
+    private suspend fun resolveHosterTarget(
+        target: String,
+        referer: String,
+        cfKiller: CloudflareKiller?,
+    ): String? {
+        if (cfKiller != null) {
+            val viaWebView = runCatching {
+                app.get(target, referer = referer, interceptor = cfKiller).url
+            }.getOrNull()
+            if (!viaWebView.isNullOrBlank() && viaWebView.startsWith("http") &&
+                !viaWebView.contains("/r?t=")
+            ) {
+                println("[AniWorld] CloudflareKiller -> $viaWebView")
+                return viaWebView
+            }
+            println("[AniWorld] CloudflareKiller ohne Ziel, Fallback auf Redirect")
+        }
+
+        val location = runCatching {
+            app.get(target, referer = referer, allowRedirects = false).headers["Location"]
+        }.getOrNull()
+        location?.takeIf { it.isNotBlank() }?.let { return absolute(it.trim(), target) }
+
+        return runCatching { app.get(target, referer = referer, allowRedirects = true).url }
+            .getOrNull()?.takeIf { it.isNotBlank() && !it.contains("/r?t=") }
     }
 
     // ------------------------------------------------------------- Helfer
