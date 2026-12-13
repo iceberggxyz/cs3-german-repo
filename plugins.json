@@ -1,0 +1,212 @@
+[
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://aniworld.to&sz=%size%",
+        "fileHash": "sha256-991379dff71b96e7cbad9539e6bd67ee72b54be4d5f80586f51c8759b379ef93",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 52758,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 10,
+        "internalName": "aniworld",
+        "description": "Animes und Serien von AniWorld",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/aniworld.cs3",
+        "name": "aniworld"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://filmpalast.to&sz=%size%",
+        "fileHash": "sha256-e257fe1fe70f2a3253e631d3f5c5b9b4f994ce8b4d9e73b8b7f0b21e25c138fc",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 46024,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 8,
+        "internalName": "filmpalast",
+        "description": "Filme und Serien von Filmpalast (benoetigt DNS over HTTPS)",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/filmpalast.cs3",
+        "name": "filmpalast"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://hd-filme.today&sz=%size%",
+        "fileHash": "sha256-869b2380e4d84005f5860ad39f5527bfd86634809033e9afbc32f912e340123e",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 44928,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 2,
+        "internalName": "hdfilme",
+        "description": "HDFilme - deutsche Filme und Serien in HD (Aufloesung ueber devideosrc.co)",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/hdfilme.cs3",
+        "name": "hdfilme"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://kinoking.cc&sz=%size%",
+        "fileHash": "sha256-f106b106db485d5bfe2026c6b181f3477fbab818bb57b699ea40779683b9b83f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 50516,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 2,
+        "internalName": "kinoking",
+        "description": "KinoKing - deutsche Filme und Serien (Voe, Dood, Streamtape, Mixdrop, Upstream, Vinovo ...)",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/kinoking.cs3",
+        "name": "kinoking"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://kinox.to&sz=%size%",
+        "fileHash": "sha256-7c37eebc5d9dd33f5520183b900546af7377dcce589ac1edecb5852fc81bee2f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 44683,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 7,
+        "internalName": "kinox",
+        "description": "Kinox - deutsche Filme und Serien (benoetigt DNS over HTTPS)",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/kinox.cs3",
+        "name": "kinox"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://kkiste-io.ink&sz=%size%",
+        "fileHash": "sha256-9ff1fcee2b2e57e4ce09602d2b9ac6c2af4ce09a35219464f77d3708c55fbcce",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 50570,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 8,
+        "internalName": "kkiste",
+        "description": "Filme und Serien von KKiste",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/kkiste.cs3",
+        "name": "kkiste"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://megakino29.com&sz=%size%",
+        "fileHash": "sha256-8f2079a56a2231fa7cf215eb5dd35cabb446bbeeb5133d341764152b63381c51",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 52964,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Documentary"
+        ],
+        "version": 9,
+        "internalName": "megakino",
+        "description": "MegaKino - Filme und Serien (megakino29.com, Mirror 1megakino.cc)",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/megakino.cs3",
+        "name": "megakino"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://movie2k.cx&sz=%size%",
+        "fileHash": "sha256-e06eb9b6637c289c41078bc36c0f727cbe5c1d0b24b8f1aa583791c4ad261dd3",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 50313,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 2,
+        "internalName": "movie2k",
+        "description": "Movie2K - deutsche Filme und Serien (Voe, Doodstream, Streamtape, Mixdrop, Vinovo ...)",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/movie2k.cs3",
+        "name": "movie2k"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://serienstream.si&sz=%size%",
+        "fileHash": "sha256-5fc9e3b0a4c184db8b219e0e47ca35f73f655cfe43837a9807507c2114985ea5",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 47127,
+        "status": 1,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "TvSeries"
+        ],
+        "version": 11,
+        "internalName": "sto",
+        "description": "Serien von s.to / SerienStream (benoetigt DNS over HTTPS)",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/sto.cs3",
+        "name": "sto"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://streamcloud.date&sz=%size%",
+        "fileHash": "sha256-d4e95ee3f57edb104daa52c889fec8d4330d84970ec95c703a88f45eaddef84a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/iceberggxyz/cs3-german-repo",
+        "fileSize": 47896,
+        "status": 0,
+        "language": "de",
+        "authors": [
+            "IceBERGG"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 13,
+        "internalName": "streamcloud",
+        "description": "StreamCloud - derzeit keine verifizierte erreichbare Domain",
+        "url": "https://raw.githubusercontent.com/iceberggxyz/cs3-german-repo/builds/streamcloud.cs3",
+        "name": "streamcloud"
+    }
+]
