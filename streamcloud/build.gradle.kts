@@ -1,5 +1,5 @@
 // Versionsnummer des Plugins als Ganzzahl.
-version = 12
+version = 13
 
 // Gemeinsame Quellen (DevideoSrc) mit sto teilen, statt zu kopieren.
 android {
@@ -8,7 +8,7 @@ android {
 
 cloudstream {
     language = "de"
-    description = "Filme und Serien von StreamCloud"
+    description = "StreamCloud - derzeit keine verifizierte erreichbare Domain"
     authors = listOf("IceBERGG")
 
     /**
@@ -18,7 +18,7 @@ cloudstream {
      * 2: Slow
      * 3: Nur Beta
      */
-    status = 1
+    status = 0
     tvTypes = listOf("Movie", "TvSeries")
 
     iconUrl = "https://www.google.com/s2/favicons?domain=https://streamcloud.date&sz=%size%"

@@ -23,3 +23,8 @@ keystore.properties
 # Betriebssystem
 .DS_Store
 Thumbs.db
+
+# Lokale Entwicklungs- und Auditdaten
+.roo/
+logs/
+plans/

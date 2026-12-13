@@ -1,5 +1,5 @@
 // Versionsnummer des Plugins als Ganzzahl.
-version = 1
+version = 2
 
 // Gemeinsame Quellen (ExtractorRegistry/Vinovo/HosterResolver) mit den
 // anderen Modulen teilen.

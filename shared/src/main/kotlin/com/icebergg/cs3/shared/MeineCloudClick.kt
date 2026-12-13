@@ -38,7 +38,7 @@ class MeineCloudClick : ExtractorApi() {
             .distinct()
 
         mirrors.amap {
-            runCatching { loadExtractor(it, referer, subtitleCallback, callback) }
+            runCatching { HosterResolver.resolve(it, url, subtitleCallback, callback) }
         }
     }
 }

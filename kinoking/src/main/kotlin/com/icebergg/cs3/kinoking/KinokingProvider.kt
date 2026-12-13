@@ -1,5 +1,6 @@
 package com.icebergg.cs3.kinoking
 
+import com.icebergg.cs3.shared.HosterResolver
 import com.lagradost.cloudstream3.HomePageList
 import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
@@ -19,7 +20,6 @@ import com.lagradost.cloudstream3.newTvSeriesLoadResponse
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.loadExtractor
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
@@ -251,9 +251,7 @@ open class Kinoking : MainAPI() {
         var found = false
         for (raw in urls) {
             val url = normalizeHoster(raw)
-            val ok = runCatching {
-                loadExtractor(url, mainUrl, subtitleCallback, callback)
-            }.getOrDefault(false)
+            val ok = HosterResolver.resolve(url, mainUrl, subtitleCallback, callback)
             if (ok) found = true
         }
         return found

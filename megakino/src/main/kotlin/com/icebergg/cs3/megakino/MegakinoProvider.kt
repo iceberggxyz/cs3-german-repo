@@ -364,14 +364,13 @@ open class Megakino : MainAPI() {
         val out = LinkedHashSet<String>()
 
         // Popcornie-Template: ein Iframe pro Hoster-Zelle.
-        doc.select("div.pmovie__player iframe, div.tabs-block__content iframe, iframe#film_main")
-            .forEach { frame ->
-                val src = frame.attr("data-src").ifBlank { frame.attr("src") }.trim()
-                if (isStream(src)) out.add(src)
-            }
+        for (frame in doc.select("div.pmovie__player iframe, div.tabs-block__content iframe, iframe#film_main")) {
+            val src = frame.attr("data-src").ifBlank { frame.attr("src") }.trim()
+            if (isStream(src)) out.add(src)
+        }
 
         // megaKino-Template: Hoster stehen als `span[data-link]` in der Leiste.
-        doc.select("span[data-link]").forEach { span ->
+        for (span in doc.select("span[data-link]")) {
             val src = span.attr("data-link").trim()
             if (isStream(src)) out.add(src)
         }

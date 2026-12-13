@@ -1,5 +1,5 @@
 // Versionsnummer des Plugins als Ganzzahl.
-version = 6
+version = 7
 
 // Gemeinsame Quellen (HosterResolver/Requests/Registry) mitnutzen.
 android {
@@ -8,7 +8,7 @@ android {
 
 cloudstream {
     language = "de"
-    description = "Kinox - derzeit keine erreichbare Domain"
+    description = "Kinox - deutsche Filme und Serien (benoetigt DNS over HTTPS)"
     authors = listOf("IceBERGG")
 
     /**
@@ -18,8 +18,7 @@ cloudstream {
      * 2: Slow
      * 3: Nur Beta
      */
-    // Down: Domain per CUII/DNS-Sperre nicht erreichbar.
-    status = 0
+    status = 1
     tvTypes = listOf("Movie", "TvSeries")
 
     iconUrl = "https://www.google.com/s2/favicons?domain=https://kinox.to&sz=%size%"

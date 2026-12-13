@@ -1,5 +1,5 @@
 // Versionsnummer des Plugins als Ganzzahl.
-version = 1
+version = 2
 
 // Gemeinsame Quellen (DevideoSrc/ExtractorRegistry/HosterResolver) mit den
 // anderen Modulen teilen.

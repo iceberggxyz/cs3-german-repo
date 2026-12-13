@@ -210,10 +210,13 @@ function Test-HosterList {
 # AniWorld V2 (Laravel+Vue): es gibt keinen carousel/coverListItem mehr.
 # Katalogseite "Beliebt" liefert a.show-card, die Suche a.show-cover.
 Test-Source -Name 'AniWorld'     -Url 'https://aniworld.to/beliebte-animes' -Marker 'show-card'      -FixtureName 'aniworld-start.html'
+Test-Source -Name 'AniWorld-.cc' -Url 'https://aniworld.cc/beliebte-animes' -Marker 'show-card'      -FixtureName ''
+Test-Source -Name 'AniWorld-.cx' -Url 'https://aniworld.cx/beliebte-animes' -Marker 'show-card'      -FixtureName ''
 Test-Source -Name 'Filmpalast'   -Url 'https://filmpalast.to/'          -Marker 'article class="liste' -FixtureName 'filmpalast-start.html' -DnsBlockedInDe
 Test-Source -Name 'KKiste'       -Url 'https://kkiste-io.ink/'          -Marker '<article'          -FixtureName 'kkiste-start.html'
 Test-Source -Name 's.to'         -Url 'https://serienstream.si/'        -Marker '/serie/'           -FixtureName 'sto-start.html'
 Test-Source -Name 'StreamCloud'  -Url 'https://streamcloud.date/filme'  -Marker '/filme/'           -FixtureName 'streamcloud-filme.html'
+Test-Source -Name 'Kinox'        -Url 'https://kinox.to/'               -Marker '/Stream/'          -FixtureName 'kinox-start.html' -DnsBlockedInDe
 
 # --- Suche -----------------------------------------------------------------
 # AniWorld: HTML-Suche, /ajax/search existiert seit V2 nicht mehr (HTTP 404).
@@ -262,9 +265,9 @@ Test-HosterList -Name 'KinoKing-Hoster' `
 # --- HDFilme (aktuelle Domain hd-filme.today; in DE DNS-gesperrt) -----------
 # Katalog/Suche sind serverseitig (a.cv-Karten). Die eigentliche Quelle steckt
 # als devideosrc.co-Embed in den Next.js-Flight-Daten der Detailseite.
-Test-Source -Name 'HDFilme'       -Url 'https://hd-filme.today/'               -Marker 'class="cv"'
-Test-Source -Name 'HDFilme-Suche' -Url 'https://hd-filme.today/suche?q=matrix' -Marker 'class="cv"'
-Test-Source -Name 'HDFilme-Serie' -Url 'https://hd-filme.today/serie/84773-der-herr-der-ringe-die-ringe-der-macht-stream' -Marker 'season_number'
+Test-Source -Name 'HDFilme'       -Url 'https://hd-filme.today/'               -Marker 'class="cv"' -DnsBlockedInDe
+Test-Source -Name 'HDFilme-Suche' -Url 'https://hd-filme.today/suche?q=matrix' -Marker 'class="cv"' -DnsBlockedInDe
+Test-Source -Name 'HDFilme-Serie' -Url 'https://hd-filme.today/serie/84773-der-herr-der-ringe-die-ringe-der-macht-stream' -Marker 'season_number' -DnsBlockedInDe
 
 # --- Ausgabe ---------------------------------------------------------------
 $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Output

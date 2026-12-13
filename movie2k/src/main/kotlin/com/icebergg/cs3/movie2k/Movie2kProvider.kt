@@ -1,5 +1,6 @@
 package com.icebergg.cs3.movie2k
 
+import com.icebergg.cs3.shared.HosterResolver
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.HomePageList
 import com.lagradost.cloudstream3.HomePageResponse
@@ -220,29 +221,32 @@ open class Movie2k : MainAPI() {
             .mapNotNull { it.attr("value").toIntOrNull() }
             .distinct()
 
-        val documents = if (seasons.size <= 1) {
-            listOf(firstDocument)
+        val documents: List<Pair<Int, Document>> = if (seasons.size <= 1) {
+            val season = seasons.firstOrNull()
+                ?: Regex("""[?&]season=(\d+)""").find(url)?.groupValues?.get(1)?.toIntOrNull()
+                ?: 1
+            listOf(season to firstDocument)
         } else {
-            seasons.map { season ->
+            seasons.mapNotNull { season ->
                 runCatching {
-                    app.get(
+                    season to app.get(
                         "$baseUrl?season=$season",
                         headers = HEADERS,
                         referer = mainUrl
                     ).document
-                }.getOrDefault(firstDocument)
+                }.getOrNull()
             }
         }
 
         val episodes = mutableListOf<Episode>()
         val seen = mutableSetOf<String>()
 
-        for (document in documents) {
+        for ((season, document) in documents) {
             val options = document.select("#episode-select option[value]")
             if (options.isNotEmpty()) {
                 for (option in options) {
                     val episodeId = option.attr("value")
-                    if (episodeId.isBlank() || !seen.add(episodeId)) continue
+                    if (episodeId.isBlank() || !seen.add("$season:$episodeId")) continue
 
                     val row = document.selectFirst("[data-episode-id=\"$episodeId\"]") ?: continue
                     val urls = extractStreams(row)
@@ -253,6 +257,7 @@ open class Movie2k : MainAPI() {
                         ?: (episodes.size + 1)
 
                     episodes += newEpisode(urls.toJson()) {
+                        this.season = season
                         this.episode = episodeNumber
                         this.posterUrl = posterUrl
                     }
@@ -260,7 +265,7 @@ open class Movie2k : MainAPI() {
             } else {
                 for (row in document.select("[data-episode-id]")) {
                     val episodeId = row.attr("data-episode-id")
-                    if (episodeId.isBlank() || !seen.add(episodeId)) continue
+                    if (episodeId.isBlank() || !seen.add("$season:$episodeId")) continue
 
                     val urls = extractStreams(row)
                     if (urls.isEmpty()) continue
@@ -270,6 +275,7 @@ open class Movie2k : MainAPI() {
                         ?: (episodes.size + 1)
 
                     episodes += newEpisode(urls.toJson()) {
+                        this.season = season
                         this.episode = episodeNumber
                         this.posterUrl = posterUrl
                     }
@@ -277,7 +283,7 @@ open class Movie2k : MainAPI() {
             }
         }
 
-        return episodes.sortedBy { it.episode ?: 0 }
+        return episodes.sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }))
     }
 
     override suspend fun loadLinks(
@@ -290,9 +296,7 @@ open class Movie2k : MainAPI() {
         var found = false
         for (raw in urls) {
             val url = normalizeHoster(raw)
-            val ok = runCatching {
-                loadExtractor(url, mainUrl, subtitleCallback, callback)
-            }.getOrDefault(false)
+            val ok = HosterResolver.resolve(url, mainUrl, subtitleCallback, callback)
             if (ok) found = true
         }
         return found

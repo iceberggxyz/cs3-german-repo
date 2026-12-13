@@ -20,8 +20,51 @@ dem Lauf hier nachtragen – besonders für MegaKino (Startseite, Film, Serie),
 KKiste (Suche, Stream-Start) sowie Movie2K und KinoKing (Suche, Laden,
 Stream-Start je Hoster).
 
+## 2026-12-13
+
+### Verbessert
+
+- Hoster-Auflösung vereinheitlicht: KinoKing, Movie2K, Kinox, DevideoSrc und
+  MeineCloud verwenden jetzt durchgehend den gemeinsamen Resolver.
+- Mehrstufige Hoster- und iframe-Ketten werden rekursiv mit Schleifen- und
+  Tiefenschutz aufgelöst.
+- Trailer- und Nicht-Stream-Filter greift nun auch bei nachgelagerten Mirrors
+  und DevideoSrc-Quellen.
+- Movie2K übernimmt Staffelnummern korrekt, dedupliziert Episoden pro Staffel
+  und sortiert Serien nach Staffel und Folge.
+- MegaKino-Quellenerfassung ist wieder vollständig mit Android API 21
+  kompatibel.
+- Live-Smoke-Tests um AniWorld-Mirrors und Kinox erweitert; DNS-Sperren werden
+  getrennt von tatsächlichen Parserfehlern ausgewiesen.
+
+### Providerstatus
+
+- AniWorld `.to`, `.cc` und `.cx`, KKiste, SerienStream, MegaKino, Movie2K,
+  KinoKing und Kinox live verifiziert.
+- Kinox wieder als verfügbar markiert.
+- StreamCloud als nicht verfügbar markiert, da `.date` nicht auflöst und `.to`
+  eine Domain-Parkseite ist.
+- Ähnlich benannte HDFilme-Domains wegen abweichender Struktur beziehungsweise
+  fehlendem DNS nicht ungeprüft als Mirrors übernommen.
+
+### Qualitätssicherung
+
+- Pluginversionen aller betroffenen Module erhöht.
+- Vollständiger Gradle-Build einschließlich Debug, Release und Android-Lint
+  erfolgreich.
+- Öffentliche Pluginliste und Artefakt-Hashes neu erzeugt.
+
 ## Unveröffentlicht
 
+- **AniWorld: Stream-Links durch Cloudflare-Turnstile-CAPTCHA blockiert
+  (Stand 01.12.2026)**: Der Hoster-Endpunkt `GET /r?t=…` liefert keinen 302
+  mehr, sondern ein JS-Gate (`frameBridge`/`handoff`). Die Episodenseite setzt
+  `data-redirect-gate-tier="turnstile"` (Cloudflare Turnstile, Sitekey
+  `0x4AAAAAAAFBgO3lxH3LL-jC`) plus Altcha – die Auflösung passiert nur im
+  Browser nach gelöstem CAPTCHA. Browser-Browsing (Suche, Serien, Episodentitel,
+  Poster) funktioniert; **Stream-Links lassen sich in einem Plugin nicht
+  automatisch auflösen.** `loadLinks` erkennt das Gate jetzt und meldet es
+  sauber statt still „0 Links". Betroffen sind alle Mirrors (`.to`/`.cc`/`.cx`).
 - **AniWorld-Fix (0 Links)**: `absolute()` nutzt für absolute Pfade nur noch
   die **Origin** der Basis. Vorher verdoppelte `loadSeason` den Pfad
   (`…/anime/x` + `/anime/x/staffel-1/episode-1`), sodass die Episoden-URLs auf

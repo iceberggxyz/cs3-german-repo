@@ -6,7 +6,6 @@ import com.lagradost.cloudstream3.utils.AppUtils.parseJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.JsUnpacker
-import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import org.jsoup.Jsoup
 
@@ -114,6 +113,10 @@ object DevideoSrc {
         for (source in sources) {
             val link = source.url?.takeIf { it.startsWith("http") } ?: continue
             val sourceName = source.name?.takeIf { it.isNotBlank() } ?: "Hoster"
+            if (!StreamFilter.isPlayable(link, sourceName)) {
+                println("[DevideoSrc] verworfen, kein Stream: $sourceName $link")
+                continue
+            }
             println("[DevideoSrc] source=$sourceName url=$link")
 
             // 1) Direktauflösung: gepackten JW-Player-Config entpacken und m3u8 mit Referer liefern.
@@ -124,10 +127,8 @@ object DevideoSrc {
             }
 
             // 2) Fallback: eingebauter Extractor (supervideo, doodstream, …).
-            val ok = runCatching {
-                loadExtractor(link, url, subtitleCallback) { callback(it) }
-            }.getOrDefault(false)
-            println("[DevideoSrc] loadExtractor ok=$ok url=$link")
+            val ok = HosterResolver.resolve(link, url, subtitleCallback, callback)
+            println("[DevideoSrc] HosterResolver ok=$ok url=$link")
             if (ok) found = true
         }
         return found

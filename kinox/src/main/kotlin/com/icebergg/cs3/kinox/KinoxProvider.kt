@@ -1,5 +1,6 @@
 package com.icebergg.cs3.kinox
 
+import com.icebergg.cs3.shared.HosterResolver
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.ErrorLoadingException
@@ -15,7 +16,6 @@ import com.lagradost.cloudstream3.newMovieLoadResponse
 import com.lagradost.cloudstream3.newTvSeriesLoadResponse
 import com.lagradost.cloudstream3.newTvSeriesSearchResponse
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.loadExtractor
 import org.jsoup.nodes.Document
 import java.net.URLEncoder
 
@@ -37,11 +37,8 @@ open class KinoxProvider : MainAPI() {
         const val BASE_URL = "https://kinox.to"
 
         /**
-         * Getestete Mirrors (Stand 22.11.2026). Aktuell ist KEINE Domain
-         * erreichbar: `.to`/`.ch`/`.nu`/`.bz`/`.lol`/`.mx`/`.pm`/`.moe` lösen
-         * nicht auf, `.si`/`.cloud` sind Parkseiten, `.am` liefert HTTP 436,
-         * `.tv`/`.io`/`.ws` brechen die Verbindung ab. Sobald ein Mirror
-         * gefunden wird, genügt ein Eintrag hier.
+         * Getestete Mirrors. Ein Mirror wird nur akzeptiert, wenn die Seite den
+         * echten `/Stream/`-Marker enthält; eine erreichbare Parkseite reicht nicht.
          */
         private val MIRRORS = listOf(
             "https://kinox.to",
@@ -241,11 +238,7 @@ open class KinoxProvider : MainAPI() {
             if (hostName.isEmpty()) continue
 
             val redirectUrl = fixUrl(item.attr("href"))
-            val ok = runCatching {
-                loadExtractor(redirectUrl, data, subtitleCallback) { link ->
-                    callback.invoke(link)
-                }
-            }.getOrDefault(false)
+            val ok = HosterResolver.resolve(redirectUrl, data, subtitleCallback, callback)
             if (ok) found = true
         }
         return found
